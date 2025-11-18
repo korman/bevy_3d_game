@@ -1,0 +1,158 @@
+[package]
+name = "{{project-name}}"
+edition = "2024"
+version = "0.1.0"
+authors = ["{{authors}}"]
+license = "MIT OR Apache-2.0"
+exclude = ["assets"]
+repository = "https://github.com/{{authors}}/{{project-name}}"
+keywords = ["bevy", "game", "third person", "topdown", "gamedev"]
+
+[features]
+default = [ "dev_native", "third_person" ]
+top_down = ["bevy_top_down_camera"]
+third_person = ["bevy_third_person_camera"]
+dev = [
+    "bevy/bevy_dev_tools",
+    "bevy/bevy_ui_debug",
+    "bevy/dynamic_linking",         # Improve compile times for dev builds by linking Bevy as a dynamic library.
+    "bevy/track_location",          # Improve error messages coming from Bevy
+]
+dev_native = [
+    "dev",
+    "enhanced",
+    "bevy-inspector-egui",
+    "bevy/embedded_watcher",        # Enable embedded asset hot reloading for native dev builds.
+    "bevy/file_watcher",            # Enable asset hot reloading for native dev builds.
+]
+enhanced = [
+    "bevy/meshlet",                 # new nanite-like rendering system
+    "bevy/bevy_pbr",                # PBR
+    "bevy/pbr_specular_textures",   # PBR specular maps
+]
+web = []
+
+[dependencies.bevy]
+# version = "0.17.0-dev"
+# branch = "main"
+# git = "https://github.com/bevyengine/bevy"
+version = "^0.16"
+default-features = false
+# opinionated list without bevy_audio
+features = [
+    "std",
+    # "zstd_rust",
+    "sysinfo_plugin",
+    "multi_threaded",
+    "hdr",
+    "smaa_luts",
+    "tonemapping_luts",
+    "bevy_render",
+    "bevy_winit",
+    "bevy_state",
+    "bevy_color",
+    "bevy_asset",
+    "bevy_core_pipeline",
+    "bevy_gltf",
+    "bevy_scene",
+    "bevy_picking",
+    "bevy_mesh_picking_backend",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_picking_backend",
+    "bevy_input_focus",
+    "custom_cursor",
+    "default_font",
+    "animation",
+    "bevy_log",
+    "bevy_gilrs",
+    "bevy_gizmos",
+    "png",
+    "jpeg",
+    "webgl2",
+    "x11",
+    "wayland"
+]
+
+[dependencies]
+# plugins
+# stupid gltf 180 rotation fix that will be upstreamed in 0.17
+bevy_fix_gltf_coordinate_system = "0.1"
+bevy_fix_cursor_unlock_web = "0.1"
+bevy-inspector-egui = { version = "0.31.0", optional = true }
+bevy_skein = "0.2.1"                    # blender integration
+iyes_perf_ui = "0.5"                    # diagnostics overlay
+
+avian3d = { version = "0.3", features = ["3d", "parallel", "collider-from-mesh"] } # physics
+bevy_seedling = "0.4"                   # audio engine
+bevy_third_person_camera = { version = "0.3", optional = true }     # 3rd person camera
+bevy_top_down_camera = { version = "0.1", optional = true }         # top down camera
+bevy-tnua = "0.24"                      # floating character control
+bevy-tnua-avian3d = "0.5"               # tnua-avian interaction
+bevy_enhanced_input = "0.12"            # keyboard/gamepad input
+
+# misc
+# itertools = "0.14.0"
+image = "0.25.6"
+ron = "0.10"
+rand = { version = "0.8" }
+serde = "1"
+thiserror = "2.0.12"
+# Leave only high-severity logs in native build
+log = { version = "0.4", features = ["max_level_debug", "release_max_level_warn"] }
+# Leave only high-severity logs in web build
+tracing = { version = "0.1", features = ["max_level_debug", "release_max_level_warn"] }
+# keep the following in sync with Bevy's dependencies
+winit = { version = "0.30", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+firewheel-web-audio = { git = "https://github.com/CorvusPrudens/firewheel-web-audio" }
+
+# LINT
+
+[workspace.lints.clippy]
+# Bevy supplies arguments to systems via dependency injection, so it's natural for systems to
+# request more than 7 arguments, which would undesirably trigger this lint.
+too_many_arguments = "allow"
+type_complexity = "allow"           # Queries may access many components, which would undesirably trigger this lint.
+nonstandard_macro_braces = "warn"   # Make sure macros use their standard braces, such as `[]` for `bevy_ecs::children!`.
+
+[package.metadata.bevy_cli.release] # Disable dev features for release builds.
+default-features = false
+[package.metadata.bevy_cli.web]     # Disable native features for web builds.
+default-features = false
+[package.metadata.bevy_cli.web.dev]
+features = ["dev"]
+
+# BUILD
+
+[profile.dev]                       # Less optimization in the dev profile.
+opt-level = 1
+[profile.dev.package."*"]           # More optimization in the dev profile for dependencies.
+opt-level = 3
+[profile.dev.package.wgpu-types]    # Remove expensive debug assertions due to <https://github.com/bevyengine/bevy/issues/14291>
+debug-assertions = false
+
+[profile.ci]                        # Optimize for build time in CI.
+inherits = "dev"
+opt-level = 0
+debug = "line-tables-only"
+codegen-units = 4
+[profile.ci.package."*"]
+opt-level = 0
+
+[profile.release]
+# Do a second optimization pass over the entire program, including dependencies.
+# Slows compile times, marginal improvements.
+lto = "thin"
+# Optimize with size in mind (also try "z", sometimes it is better).
+# Slightly slows compile times, great improvements to file size and runtime performance.
+opt-level = "s"
+# Compile the entire crate as one unit. Slows compile times to less size.
+# Default is 16 or 256(incremental builds). This template f.e. 18Mb -> 24Mb
+codegen-units = 1
+strip = true
+
+[profile.wasm-release]              # Optimize for size in the wasm-release profile to reduce load times and bandwidth usage on web.
+inherits = "release"
+strip = "debuginfo"                 # Strip all debugging information from the binary to slightly reduce file size.
